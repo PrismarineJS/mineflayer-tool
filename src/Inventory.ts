@@ -152,29 +152,38 @@ async function pullFromChest (bot: Bot, chestPos: Vec3, options: ToolRetrievalOp
 
   try {
     const chest = await bot.openChest(chestBlock)
+    let closed = false
+    try {
+      let itemsToPull: Item[] = []
+      for (const item of chest.items()) {
+        if (options.toolFilter(item)) { itemsToPull.push(item) }
+      }
 
-    let itemsToPull: Item[] = []
-    for (const item of chest.items()) {
-      if (options.toolFilter(item)) { itemsToPull.push(item) }
+      if (itemsToPull.length === 0) {
+        closed = true
+        void chest.close()
+        if ((cb != null) && typeof cb === 'function') cb(undefined, false)
+        return false
+      }
+
+      itemsToPull.sort((a, b) => options.toolCostFilter(a) - options.toolCostFilter(b))
+
+      const maxTools = options.maxTools ?? 1
+      if (itemsToPull.length > maxTools) {
+        itemsToPull = itemsToPull.slice(0, maxTools)
+      }
+
+      for (const item of itemsToPull) {
+        await chest.withdraw(item.type, item.metadata, item.count)
+      }
+      closed = true
+      void chest.close()
+      await wait(200) // Wait for server to update inventory
+    } finally {
+      if (!closed) {
+        void chest.close()
+      }
     }
-
-    if (itemsToPull.length === 0) {
-      if ((cb != null) && typeof cb === 'function') cb(undefined, false)
-      return false
-    }
-
-    itemsToPull.sort((a, b) => options.toolCostFilter(a) - options.toolCostFilter(b))
-
-    const maxTools = options.maxTools ?? 1
-    if (itemsToPull.length > maxTools) {
-      itemsToPull = itemsToPull.slice(0, maxTools)
-    }
-
-    for (const item of itemsToPull) {
-      await chest.withdraw(item.type, item.metadata, item.count)
-    }
-    void chest.close()
-    await wait(200) // Wait for server to update inventory
   } catch (err: any) {
     if ((cb != null) && typeof cb === 'function') cb(err, true)
     throw err

@@ -71,12 +71,12 @@ export class Tool {
      *
      * @returns The number of ticks it would take to mine.
      */
-  private getDigTime (block: Block, item?: Item): number {
+  private getDigTime (block: Block, item?: Item | null): number {
     const effects = this.bot.entity.effects
-    const enchants = item?.nbt != null ? nbt.simplify(item.nbt).Enchantments : []
+    const simplified = item?.nbt != null ? nbt.simplify(item.nbt) : null
+    const enchants = (item as any)?.enchants ?? simplified?.Enchantments ?? simplified?.ench ?? []
 
-    // @ts-expect-error ; enchants/effects not in digTime typescript header
-    return block.digTime(item?.type, false, false, false, enchants, effects)
+    return block.digTime(item?.type ?? null, false, false, false, enchants, effects)
   }
 
   /**
@@ -96,9 +96,11 @@ export class Tool {
      * @returns True if the items in the list are better. False if they are worse or
      *          equal to what's already in the bot's hand.
      */
-  private isBetterMiningTool (block: Block, itemList: Array<Item | undefined>): boolean {
+  private isBetterMiningTool (block: Block, itemList: Array<Item | null>): boolean {
     const item = this.itemInHand()
-    if (item == null) return true
+    if (item == null) {
+      return itemList[0] != null && this.getDigTime(block, itemList[0]) < this.getDigTime(block, null)
+    }
     if (!itemList.includes(item)) return true
 
     return this.getDigTime(block, itemList[0]) < this.getDigTime(block, item)
@@ -113,10 +115,10 @@ export class Tool {
      * @param cb - The callback.
      */
   async equipForBlock (block: Block, options: MiningEquipOptions = {}, cb?: Callback): Promise<void> {
-    let itemList: Array<Item | undefined> = [...this.bot.inventory.items()]
+    let itemList: Array<Item | null> = [...this.bot.inventory.items()]
 
-    // Add an "undefined" item if the bot has empty space in it's inventory.
-    if (this.bot.inventory.emptySlotCount() >= 1) { itemList.unshift(undefined) }
+    // Use null (not undefined, which Array.prototype.sort always moves to the end) to represent an empty hand.
+    if (this.bot.inventory.emptySlotCount() >= 1 || this.itemInHand() == null) { itemList.unshift(null) }
 
     if (options.requireHarvest != null && options.requireHarvest) {
       itemList = itemList.filter(item => block.canHarvest(item != null ? item.type : null))
