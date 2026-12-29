@@ -81,6 +81,7 @@ export type ToolCostFilter = (item: Item) => number
  * @param cb - The callback to execute when the function has completed.
  */
 export async function retrieveTools (bot: Bot, options: ToolRetrievalOptions, cb?: Callback): Promise<void> {
+  const returnPos = bot.entity.position.clone()
   const chestLocations = [...options.chestLocations]
   while (chestLocations.length > 0) {
     const chest = getClosestChest(bot, chestLocations)
@@ -100,6 +101,7 @@ export async function retrieveTools (bot: Bot, options: ToolRetrievalOptions, cb
       const gotItem = await pullFromChest(bot, chest, options)
 
       if (gotItem) {
+        await bot.pathfinder.goto(new goals.GoalBlock(returnPos.x, returnPos.y, returnPos.z))
         if (cb != null) cb()
         return
       }
