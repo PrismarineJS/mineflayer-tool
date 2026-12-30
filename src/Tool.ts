@@ -40,6 +40,14 @@ export interface MiningEquipOptions {
      * to be pulled from the chest at once? Defaults to 1.
      */
   maxTools?: number
+
+  /**
+     * If true, tools with only 1 durability remaining (or less) will not be
+     * equipped so they are not used until broken.
+     *
+     * Defaults to false.
+     */
+  preventBreaking?: boolean
 }
 
 /**
@@ -105,6 +113,15 @@ export class Tool {
   }
 
   /**
+     * Checks whether a tool still has more than 1 durability remaining.
+     * Items without durability metadata are always allowed.
+     */
+  private hasRemainingDurability (item: Item): boolean {
+    if (item.maxDurability == null || item.maxDurability <= 0) return true
+    return item.maxDurability - (item.durabilityUsed ?? 0) > 1
+  }
+
+  /**
      * This function can be used to equip the best tool currently in the bot's
      * inventory for breaking the given block.
      *
@@ -118,6 +135,10 @@ export class Tool {
     // Add an "undefined" item if the bot has empty space in it's inventory.
     if (this.bot.inventory.emptySlotCount() >= 1) { itemList.unshift(undefined) }
 
+    if (options.preventBreaking === true) {
+      itemList = itemList.filter(item => item == null || this.hasRemainingDurability(item))
+    }
+
     if (options.requireHarvest != null && options.requireHarvest) {
       itemList = itemList.filter(item => block.canHarvest(item != null ? item.type : null))
     }
@@ -128,7 +149,7 @@ export class Tool {
       if (options.getFromChest != null && options.getFromChest) {
         try {
           await retrieveTools(this.bot, {
-            toolFilter: standardToolFilter,
+            toolFilter: (item: Item) => standardToolFilter(item) && (options.preventBreaking !== true || this.hasRemainingDurability(item)),
             chestLocations: this.chestLocations,
             toolCostFilter: (item: Item) => this.getDigTime(block, item),
             maxTools: options.maxTools
