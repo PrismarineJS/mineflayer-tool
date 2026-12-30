@@ -26,7 +26,8 @@ export class TemporarySubscriber {
    * Removes all attached event listeners from the bot.
    */
   cleanup (): void {
-    for (const sub of this.subscriptions) {
+    const subs = this.subscriptions.splice(0)
+    for (const sub of subs) {
       // @ts-expect-error
       this.bot.removeListener(sub.eventName, sub.callback)
     }
